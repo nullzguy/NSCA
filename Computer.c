@@ -1,14 +1,14 @@
 #include <stdio.h>
 
 typedef struct {
+    // 64 bits
     unsigned long long data;
 } Instruction;
 
 typedef struct {
-    unsigned int opcode;
+    unsigned char opcode;
 } FetchedInstruction;
 
 int main() {
-    printf("Hello lol");
     return 0;
 }

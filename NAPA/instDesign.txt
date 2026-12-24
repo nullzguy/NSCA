@@ -1,0 +1,32 @@
+(6 bits opcode)
+
+if opcode is a 2-argument operation:
+    (2 bits mode):
+        00: operation(reg1, reg2) -> reg1
+        01: operation(reg, mem) -> reg
+        10: operation(reg, imm) -> reg
+        11: reserved
+
+    (3 bits reg)
+
+    (3 bits reg/mem/imm)
+
+if opcode is a 1-argument operation:
+    (2 bits mode):
+        00: operation(reg) -> reg
+        01: operation(reg1) -> reg2
+        10: operation(mem) -> reg
+        11: operation(imm) -> reg
+
+    (3 bits reg/mem/imm)
+
+    if mode != 00 (3 bits reg)
+
+if opcode is a memory operation:
+    (2 bits mode):
+        00: no offset
+        01: 1 byte offset
+        10: 2 bytes offset
+        11: 8 bytes offset
+
+    (depends on opcode)
