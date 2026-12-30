@@ -6,6 +6,28 @@
 
 #define MEM_BYTES 1 MB
 
+#define DEBUG_MODE true
+
+// Instruction types
+enum InstType {
+    NAO = (__uint8_t)0,
+    OAO,
+    TAO,
+    MO,
+    OO
+};
+
+// Opcodes
+enum Opcode {
+    // No operation, NAO.
+    NOP = (__uint8_t)0,
+    // Halt, NAO.
+    HLT,
+    // Load Immediate. OO.
+    // (2b size)(1/2/4/8B imm)(3b reg)
+    LDI
+};
+
 // Instruction struct
 typedef struct {
     __uint128_t data;
@@ -13,19 +35,51 @@ typedef struct {
 
 // Fetched instruction struct
 typedef struct {
-    __uint8_t opcode;
+    __uint8_t opcode; // 6 bits
     __uint8_t instType;
-    __uint8_t mode;
-    __uint8_t reg1;
-    __uint8_t reg2;
-    __uint8_t mem; // Points to a register which points to a memory address
-    __uint64_t imm;
+    __uint8_t mode; // 2 bits
+    __uint8_t reg1; // 3 bits
+    __uint8_t reg2; // 3 bits
+    // Points to a register which points to a memory address
+    __uint8_t mem; // 3 bits
+    __uint64_t imm; // 64 bits
 } FetchedInstruction;
 
 // Memory
 __uint64_t reg[8];
 __uint8_t mem[MEM_BYTES];
 
+// Fetch instruction
+int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
+    // Opcode
+    fetchedInst->opcode = (__uint8_t)((inst->data & 0xfc00000000000000)>>58);
+
+    // If instruction has no arguments (NAO)
+    if (
+        fetchedInst->opcode == NOP ||
+        fetchedInst->opcode == HLT
+    ) {
+        fetchedInst->instType = NAO;
+        return 1;
+    }
+
+    // If instruction has 1 argument (OA)
+    if (
+        fetchedInst->opcode == LDI
+    ) {
+        fetchedInst->instType = OO;
+    }
+
+    return 0;
+}
+
 int main() {
+    Instruction test = { (__uint128_t)LDI << 58};
+    FetchedInstruction result;
+    fetchInst(&test, &result);
+    if (DEBUG_MODE) printf(
+        "Instruction: 0x%016llx,\nOpcode: 0x%x\nInstType: 0x%x\n",
+        test.data, result.opcode, result.instType
+    );
     return 0;
 }
