@@ -94,11 +94,11 @@ int main() {
         (__uint128_t)2 << 120 |
         (__uint128_t)1488 << 88
     };
-    FetchedInstruction result = {0,0,0,0,0,0,0};
+    FetchedInstruction result = {-1,-1,-1,-1,-1,-1,-1};
     fetchInst(&test, &result);
 
     if (DEBUG_MODE) printf(
-        "Instruction: 0x%016llx%016llx,\nOpcode: 0x%x,\nInstType: %u,\nMode: 0b%u,\nImm: 0b%llu",
+        "Instruction: 0x%016llx%016llx,\nOpcode: 0x%x,\nInstType: %u,\nMode: 0b%02b,\nImm: %llu",
         (unsigned long long)(test.data >> 64),
         (unsigned long long)test.data,
         result.opcode, result.instType, result.mode,
