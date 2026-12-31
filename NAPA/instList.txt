@@ -1,0 +1,10 @@
+0x00: NOP
+No operation.
+0x01: HLT
+Halt the computer.
+0x02: LDI
+Load immediate to reg.
+0x03: STR
+Store reg in memory
+0x04: LOD
+Load memory to reg
