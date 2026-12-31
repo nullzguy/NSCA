@@ -1,8 +1,8 @@
 #include <stdio.h>
 
-#define KB *1024
-#define MB *1048576
-#define GB *1073741824
+#define KB * (1024)
+#define MB * (1048576)
+#define GB * (1073741824)
 
 #define MEM_BYTES 1 MB
 
@@ -10,11 +10,11 @@
 
 // Instruction types
 enum InstType {
-    NAO = (__uint8_t)0,
-    OAO,
-    TAO,
-    MO,
-    OO
+    NAO = (__uint8_t)0, // No argument operation
+    OAO, // One arg operation
+    TAO, // Two arg operation
+    MO, // Memory operation
+    OO // Other operation
 };
 
 // Opcodes
@@ -51,9 +51,11 @@ __uint8_t mem[MEM_BYTES];
 
 // Fetch instruction
 int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
-    // Opcode
-    fetchedInst->opcode = (__uint8_t)((inst->data & 0xfc00000000000000)>>58);
+// OPCODE
+    __uint8_t off = 122;
+    fetchedInst->opcode = (__uint8_t)((inst->data >> off) & 0x3f);
 
+// INST TYPE
     // If instruction has no arguments (NAO)
     if (
         fetchedInst->opcode == NOP ||
@@ -63,23 +65,45 @@ int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
         return 1;
     }
 
-    // If instruction has 1 argument (OA)
+    // If instruction has some other arguments (OO)
     if (
         fetchedInst->opcode == LDI
     ) {
         fetchedInst->instType = OO;
     }
 
+// MODE
+    off -= 2;
+    fetchedInst->mode = (__uint8_t)((inst->data >> off) & 0x3);
+
+// OPERANDS
+    if (fetchedInst->instType == OO) {
+        if (fetchedInst->opcode == LDI) {
+            __uint8_t immSize = (0x1 << fetchedInst->mode)<<3;
+            off -= immSize;
+            fetchedInst->imm = (__uint64_t)((inst->data >> off) & (((__uint128_t)0x1 << immSize) - 1));
+        }
+    }
+
     return 0;
 }
 
 int main() {
-    Instruction test = { (__uint128_t)LDI << 58};
-    FetchedInstruction result;
+    Instruction test = {
+        (__uint128_t)LDI << 122 |
+        (__uint128_t)2 << 120 |
+        (__uint128_t)1488 << 88
+    };
+    FetchedInstruction result = {0,0,0,0,0,0,0};
     fetchInst(&test, &result);
+
     if (DEBUG_MODE) printf(
-        "Instruction: 0x%016llx,\nOpcode: 0x%x\nInstType: 0x%x\n",
-        test.data, result.opcode, result.instType
+        "Instruction: 0x%016llx%016llx,\nOpcode: 0x%x,\nInstType: %u,\nMode: 0b%u,\nImm: 0b%llu",
+        (unsigned long long)(test.data >> 64),
+        (unsigned long long)test.data,
+        result.opcode, result.instType, result.mode,
+        (unsigned long long)result.imm
     );
+
     return 0;
 }
