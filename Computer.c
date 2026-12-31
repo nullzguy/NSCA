@@ -64,6 +64,17 @@ int memStore(__uint64_t addr, __uint8_t bytes, __uint128_t data) {
     return 0;
 }
 
+// Read from memory
+__uint128_t memRead(__uint64_t addr, __uint8_t bytes) {
+    if (bytes > 16 || addr + bytes > MEM_BYTES) return 0;
+    __uint128_t data = 0;
+    for (int i = 0; i < bytes; i++) {
+        data = (data << 8) | mem[addr + i];
+    }
+
+    return data;
+}
+
 // Fetch instruction
 int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
 
@@ -120,7 +131,7 @@ int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
     }
 
     if (DEBUG) printf(
-        "Fetched instruction 0x%016llx%016llx:\n  Opcode: 0x%x,\n  InstType: %u,\n  Mode: 0b%02b,\n  Imm: %llu,\n  Reg1: 0b%03b,\n  Reg2: 0b%03b,\n  Mem: 0b%03b\n",
+        "Fetched instruction 0x%016lx%016lx:\n  Opcode: 0x%x,\n  InstType: %u,\n  Mode: 0b%02b,\n  Imm: %lu,\n  Reg1: 0b%03b,\n  Reg2: 0b%03b,\n  Mem: 0b%03b\n",
         (__uint64_t)(inst->data >> 64),
         (__uint64_t)inst->data,
         fetchedInst->opcode, fetchedInst->instType, fetchedInst->mode,
@@ -144,11 +155,15 @@ int runInst(FetchedInstruction *fetchedInst) {
     } else if (fetchedInst->opcode == LDI) {
         __uint8_t immSize = (0x1 << fetchedInst->mode);
         reg[fetchedInst->reg1] = fetchedInst->imm;
-        if (DEBUG) printf("Loaded %u-byte immediate %llu to reg 0b%03b\n", immSize, (__uint64_t)fetchedInst->imm, fetchedInst->reg1);
+        if (DEBUG) printf("Loaded %u-byte immediate %lu to reg 0b%03b\n", immSize, (__uint64_t)fetchedInst->imm, fetchedInst->reg1);
     } else if (fetchedInst->opcode == STR) {
         __uint8_t strBytes = (0x1 << fetchedInst->mode);
         memStore(reg[fetchedInst->mem], strBytes, (__uint128_t)reg[fetchedInst->reg1]);
-        if (DEBUG) printf("Stored %u-byte register value %llu to memory address 0b%llu\n", strBytes, reg[fetchedInst->reg1], reg[fetchedInst->mem]);
+        if (DEBUG) printf("Stored register 0b%03b with %u-byte value %lu to memory address 0x%lx\n", fetchedInst->reg1, strBytes, (__uint64_t)reg[fetchedInst->reg1], (__uint64_t)reg[fetchedInst->mem]);
+    } else if (fetchedInst->opcode == LOD) {
+        __uint8_t loadBytes = (0x1 << fetchedInst->mode);
+        reg[fetchedInst->reg1] = (__uint64_t)memRead(reg[fetchedInst->mem], loadBytes);
+        if (DEBUG) printf("Loaded %u-byte value %lu from memory address 0x%lx to reg 0b%03b\n", loadBytes, (__uint64_t)reg[fetchedInst->reg1], (__uint64_t)reg[fetchedInst->mem], fetchedInst->reg1);
     }
 
     return 0;
@@ -157,11 +172,11 @@ int runInst(FetchedInstruction *fetchedInst) {
 void printAllMemory() {
     printf("Regs:\n");
     for (int i = 0; i < 8; i++) {
-        printf("  0b%03b: 0x%llx\n", i, reg[i]);
+        printf("  0b%03b: 0x%lx\n", i, (__uint64_t)reg[i]);
     }
     printf("Memory (ignoring zero cells):\n");
     for (int i = 0; i < MEM_BYTES; i++) {
-        if (mem[i] != 0) printf("  0x%llx: 0x%02x\n", i, mem[i]);
+        if (mem[i] != 0) printf("  0x%lx: 0x%02x\n", (__uint64_t)i, mem[i]);
     }
 }
 
@@ -176,15 +191,37 @@ int main() {
     FetchedInstruction fetched1 = {0,0,0,0,0,0,0};
     fetchInst(&inst1, &fetched1);
     if (runInst(&fetched1) != 0) return 1;
+
     Instruction inst2 = {
-        (__uint128_t)STR << 122 |
+        (__uint128_t)LDI << 122 |
         (__uint128_t)1 << 120 |
-        (__uint128_t)0b101 << 117 |
-        (__uint128_t)0b101 << 114
+        (__uint128_t)0b100 << 117 |
+        (__uint128_t)100 << 101
     };
     FetchedInstruction fetched2 = {0,0,0,0,0,0,0};
     fetchInst(&inst2, &fetched2);
     if (runInst(&fetched2) != 0) return 1;
+
+    Instruction inst3 = {
+        (__uint128_t)STR << 122 |
+        (__uint128_t)1 << 120 |
+        (__uint128_t)0b101 << 117 |
+        (__uint128_t)0b100 << 114
+    };
+    FetchedInstruction fetched3 = {0,0,0,0,0,0,0};
+    fetchInst(&inst3, &fetched3);
+    if (runInst(&fetched3) != 0) return 1;
+
+    Instruction inst4 = {
+        (__uint128_t)LOD << 122 |
+        (__uint128_t)1 << 120 |
+        (__uint128_t)0b110 << 117 |
+        (__uint128_t)0b100 << 114
+    };
+    FetchedInstruction fetched4 = {0,0,0,0,0,0,0};
+    fetchInst(&inst4, &fetched4);
+    if (runInst(&fetched4) != 0) return 1;
+
     printAllMemory();
 
     return 0;
