@@ -5,6 +5,7 @@
 #define GB * (1073741824)
 
 #define MEM_BYTES 1 MB
+#define PROGRAM_MEM_BYTES 64 KB
 
 #define DEBUG true
 
@@ -51,6 +52,7 @@ typedef struct {
 // Memory
 __uint64_t reg[8];
 __uint8_t mem[MEM_BYTES];
+__uint8_t pm[PROGRAM_MEM_BYTES];
 
 // Store in memory
 int memStore(__uint64_t addr, __uint8_t bytes, __uint128_t data) {
@@ -59,6 +61,21 @@ int memStore(__uint64_t addr, __uint8_t bytes, __uint128_t data) {
     for (int i = 0; i < bytes; i++) {
         mem[addr + i] = (__uint8_t)((data >> off) & 0xff);
         off -= 8;
+    }
+
+    return 0;
+}
+
+// Store in memory at bit level
+int rawMemStore(__uint64_t addr, __uint8_t bits, __uint128_t data) {
+    if (bits > 128 || addr + bits > (__uint64_t)MEM_BYTES * 8) return 1;
+    for (int i = 0; i < bits; i++) {
+        __uint64_t bitPos = addr + i;
+        __uint64_t bytePos = bitPos >> 3;
+        __uint8_t bitInByte = 7 - (bitPos & 7);
+        __uint8_t dataBit = (__uint8_t)((data >> (bits - 1 - i)) & 0x1);
+        if (dataBit) mem[bytePos] |= (__uint8_t)(1 << bitInByte);
+        else mem[bytePos] &= (__uint8_t)~(1 << bitInByte);
     }
 
     return 0;
@@ -75,9 +92,23 @@ __uint128_t memRead(__uint64_t addr, __uint8_t bytes) {
     return data;
 }
 
+// Read from memory at bit level
+__uint128_t rawMemRead(__uint64_t addr, __uint8_t bits) {
+    if (bits > 128 || addr + bits > (__uint64_t)MEM_BYTES * 8) return 0;
+    __uint128_t data = 0;
+    for (int i = 0; i < bits; i++) {
+        __uint64_t bitPos = addr + i;
+        __uint64_t bytePos = bitPos >> 3;
+        __uint8_t bitInByte = 7 - (bitPos & 7);
+        __uint8_t bit = (mem[bytePos] >> bitInByte) & 0x1;
+        data = (data << 1) | bit;
+    }
+
+    return data;
+}
+
 // Fetch instruction
 int fetchInst(Instruction *inst, FetchedInstruction *fetchedInst) {
-
     // OPCODE
     __uint8_t off = 122;
     fetchedInst->opcode = (__uint8_t)((inst->data >> off) & 0x3f);
@@ -169,6 +200,7 @@ int runInst(FetchedInstruction *fetchedInst) {
     return 0;
 }
 
+// Print regs & memory
 void printAllMemory() {
     printf("Regs:\n");
     for (int i = 0; i < 8; i++) {
@@ -180,6 +212,7 @@ void printAllMemory() {
     }
 }
 
+// Main
 int main() {
     printf("\033c");
     Instruction inst1 = {
